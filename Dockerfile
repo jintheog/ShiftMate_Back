@@ -17,7 +17,8 @@ RUN ./gradlew build -x test --no-daemon
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 
-COPY --from=build /app/build/libs/*.jar app.jar
+#COPY --from=build /app/build/libs/*.jar app.jar
+COPY --from=build /app/build/libs/*SNAPSHOT.jar app.jar
 #RUN mkdir -p /app/uploads
 ENV TZ=Asia/Seoul
 EXPOSE 8080

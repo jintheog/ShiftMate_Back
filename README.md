@@ -11,15 +11,23 @@ ShiftMate Backend는 매장 단위 근무 운영을 위한 API 서버입니다.
 
 ## 2. 기술 스택
 
-- Language: Java 21
-- Framework: Spring Boot 4.0.2
-- Web: Spring Web MVC
-- Persistence: Spring Data JPA, MySQL
-- Auth: Spring Security, JWT (`jjwt`)
-- Cache/Token Store: Redis
-- Mail: Spring Mail (비밀번호 재설정)
-- Build: Gradle
-- Infra: Docker (multi-stage build), GitHub Actions 배포 워크플로우
+![JAVA](https://img.shields.io/badge/JAVA-21-4A4A4A?style=for-the-badge&logo=openjdk&logoColor=white)
+![SPRING BOOT](https://img.shields.io/badge/SPRING_BOOT-4.0.2-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![SPRING WEB MVC](https://img.shields.io/badge/SPRING_WEB-MVC-6DB33F?style=for-the-badge&logo=spring&logoColor=white)
+![SPRING SECURITY](https://img.shields.io/badge/SPRING_SECURITY-6.x-6DB33F?style=for-the-badge&logo=springsecurity&logoColor=white)
+
+![SPRING DATA JPA](https://img.shields.io/badge/SPRING_DATA_JPA-HIBERNATE-59666C?style=for-the-badge&logo=hibernate&logoColor=white)
+![MYSQL](https://img.shields.io/badge/MYSQL-8.x-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
+
+![REDIS](https://img.shields.io/badge/REDIS-TOKEN_STORE-DC382D?style=for-the-badge&logo=redis&logoColor=white)
+![JWT](https://img.shields.io/badge/JWT-jjwt-000000?style=for-the-badge&logo=jsonwebtokens)
+
+![SPRING MAIL](https://img.shields.io/badge/SPRING_MAIL-PASSWORD_RESET-6DB33F?style=for-the-badge&logo=spring&logoColor=white)
+
+![GRADLE](https://img.shields.io/badge/GRADLE-BUILD-02303A?style=for-the-badge&logo=gradle&logoColor=white)
+
+![DOCKER](https://img.shields.io/badge/DOCKER-MULTI_STAGE_BUILD-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![GITHUB ACTIONS](https://img.shields.io/badge/GITHUB_ACTIONS-CI/CD-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
 
 ## 3. 패키지 구조
 
@@ -176,6 +184,26 @@ erDiagram
 - `PATCH /stores/{storeId}/substitute-requests/{requestId}/applications/{applicationId}/approve`
 - `PATCH /stores/{storeId}/substitute-requests/{requestId}/applications/{applicationId}/reject`
 - `DELETE /stores/{storeId}/substitute-requests/{requestId}/manager-cancel`
+
+## 🌟 이진 팀원의 핵심 기능 및 역할 (Technical Contributions)
+
+- **로그인과 회원가입**: JWT과 Redis를 활용
+- **소셜 로그인**: 카카오로그인과 구글 로그인 API 연동
+- **SMTP 이메일 인증**: 회원가입시 이메일 인증 구현
+- **이미지 업로드**: 이미지 파일을 추가하고 삭제 하도록 구현
+- **S3**: 이미지 파일을 로컬저장 외 별도로 S3에 저장 하도록 연동
+
+### e.g.
+
+### 회원가입과 로그인
+![signUp&Login](https://github.com/user-attachments/assets/1e48dfd2-45b5-46ee-bb97-3e8314bac10e)
+
+### 이미지 업로드
+![fileUpload](https://github.com/user-attachments/assets/8d33d003-deb0-462a-87d9-c7a8f27b8a27)
+
+### 가게 이미지 업로드
+![storeImageUpload](https://github.com/user-attachments/assets/1a67d41b-c589-45a2-9572-da4604de6e5a)
+
 
 ## 7. 공통 응답 포맷
 
