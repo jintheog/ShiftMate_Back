@@ -1,72 +1,142 @@
-name: Back Deploy
+#name: Back Deploy
+#
+#on:
+#  push:
+#    branches:
+#      - main
+#  workflow_dispatch:
+#
+#jobs:
+#  deploy:
+#    runs-on: ubuntu-latest
+#    env:
+#      IMAGE_NAME: ${{ secrets.DOCKER_USERNAME }}/shiftmate_back
+#      BACK_ENV_FILE: /home/ubuntu/ShiftMate_Back/.env
+#
+#    steps:
+#      - name: Checkout
+#        uses: actions/checkout@v4
+#
+#      - name: Set up Docker Buildx
+#        uses: docker/setup-buildx-action@v3
+#
+#      - name: Log in to DockerHub
+#        uses: docker/login-action@v3
+#        with:
+#          username: ${{ secrets.DOCKER_USERNAME }}
+#          password: ${{ secrets.DOCKER_PASSWORD }}
+#
+#      - name: Build and push image
+#        uses: docker/build-push-action@v6
+#        with:
+#          context: .
+#          file: ./Dockerfile
+#          push: true
+#          tags: |
+#            ${{ env.IMAGE_NAME }}:latest
+#            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+#          platforms: linux/amd64
+#
+#      - name: Deploy to server
+#        uses: appleboy/ssh-action@v1.2.0
+#        env:
+#          IMAGE_NAME: ${{ env.IMAGE_NAME }}
+#          BACK_ENV_FILE: ${{ env.BACK_ENV_FILE }}
+#        with:
+#          host: ${{ secrets.EC2_HOST }}
+#          username: ${{ secrets.EC2_USER }}
+#          key: ${{ secrets.EC2_SSH_KEY }}
+#          port: 22
+#          envs: IMAGE_NAME,BACK_ENV_FILE
+#          script: |
+#            set -e
+#            # 서버 내 docker-compose.yml이 위치한 프로젝트 루트 폴더로 이동
+#            cd /home/ubuntu
+#
+#            # MySQL/Redis 이미지로 생성된 컨테이너가 있으면 먼저 기동
+#            MYSQL_CONTAINER_ID=$(docker ps -aq --filter "ancestor=mysql:8.0" | head -n 1)
+#            if [ -n "$MYSQL_CONTAINER_ID" ]; then
+#              docker start "$MYSQL_CONTAINER_ID" >/dev/null
+#            fi
+#
+#            REDIS_CONTAINER_ID=$(docker ps -aq --filter "ancestor=redis:7" | head -n 1)
+#            if [ -n "$REDIS_CONTAINER_ID" ]; then
+#              docker start "$REDIS_CONTAINER_ID" >/dev/null
+#            fi
+#
+#            # 최신 이미지를 pull 받고 docker-compose로 재시작 (네트워크 자동 연결)
+#            docker compose pull backend
+#            docker compose up -d backend
+#
+#            # 사용하지 않는 이전 도커 이미지 정리
+#            docker image prune -af
+name: Backend CI/CD
 
 on:
+  pull_request:
+    branches: [main]      # PR into main: build only (catch errors before merging)
   push:
-    branches:
-      - main
-  workflow_dispatch:
+    branches: [main]      # merge into main: build + deploy
+  workflow_dispatch:      # "Run workflow" button for manual runs
+
+permissions:
+  contents: read
+  packages: write         # allow pushing images to GHCR
+
+env:
+  IMAGE: ghcr.io/jintheog/shiftmate-back
 
 jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    env:
-      IMAGE_NAME: ${{ secrets.DOCKER_USERNAME }}/shiftmate_back
-      BACK_ENV_FILE: /home/ubuntu/ShiftMate_Back/.env
-
+  build:
+    runs-on: ubuntu-latest            # GitHub-hosted machine
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to DockerHub
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
-      - name: Build and push image
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build (and push on main)
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ./Dockerfile
-          push: true
+          push: ${{ github.event_name != 'pull_request' }}
           tags: |
-            ${{ env.IMAGE_NAME }}:latest
-            ${{ env.IMAGE_NAME }}:${{ github.sha }}
-          platforms: linux/amd64
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
 
-      - name: Deploy to server
-        uses: appleboy/ssh-action@v1.2.0
+  deploy:
+    needs: build                      # only if the build succeeded
+    if: github.event_name != 'pull_request'
+    runs-on: [self-hosted, bastion]   # your runner on the Bastion
+    steps:
+      - name: Rolling deploy to WAS servers (one at a time)
         env:
-          IMAGE_NAME: ${{ env.IMAGE_NAME }}
-          BACK_ENV_FILE: ${{ env.BACK_ENV_FILE }}
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          port: 22
-          envs: IMAGE_NAME,BACK_ENV_FILE
-          script: |
-            set -e
-            # 서버 내 docker-compose.yml이 위치한 프로젝트 루트 폴더로 이동 
-            cd /home/ubuntu
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          USER_NAME: ${{ github.actor }}
+          TAG: ${{ github.sha }}
+        run: |
+          set -e
+          for h in was was2; do
+            echo "=== Deploying $IMAGE:$TAG to $h ==="
+            echo "$TOKEN" | ssh $h "docker login ghcr.io -u $USER_NAME --password-stdin"
+            ssh $h "docker pull $IMAGE:$TAG"
+            ssh $h "docker rm -f shiftmate-back || true"
+            ssh $h "docker run -d --name shiftmate-back --restart always --env-file ~/ShiftMate_Back/.env -p 8080:8080 $IMAGE:$TAG"
 
-            # MySQL/Redis 이미지로 생성된 컨테이너가 있으면 먼저 기동
-            MYSQL_CONTAINER_ID=$(docker ps -aq --filter "ancestor=mysql:8.0" | head -n 1)
-            if [ -n "$MYSQL_CONTAINER_ID" ]; then
-              docker start "$MYSQL_CONTAINER_ID" >/dev/null
-            fi
+            echo "Waiting for $h to answer..."
+            ok=no
+            for i in $(seq 1 30); do
+              code=$(ssh $h "curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/" || true)
+              if [ "$code" = "404" ]; then ok=yes; break; fi
+              sleep 5
+            done
+            if [ "$ok" != "yes" ]; then echo "$h did not start"; exit 1; fi
 
-            REDIS_CONTAINER_ID=$(docker ps -aq --filter "ancestor=redis:7" | head -n 1)
-            if [ -n "$REDIS_CONTAINER_ID" ]; then
-              docker start "$REDIS_CONTAINER_ID" >/dev/null
-            fi
-
-            # 최신 이미지를 pull 받고 docker-compose로 재시작 (네트워크 자동 연결)
-            docker compose pull backend
-            docker compose up -d backend
-
-            # 사용하지 않는 이전 도커 이미지 정리
-            docker image prune -af
+            echo "$h is up. Waiting 30s for the load balancer to mark it healthy..."
+            sleep 30
+          done
+          echo "Deploy finished on all WAS servers."
