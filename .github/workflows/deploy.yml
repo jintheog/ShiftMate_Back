@@ -130,8 +130,8 @@ jobs:
             echo "Waiting for $h to answer..."
             ok=no
             for i in $(seq 1 30); do
-              code=$(ssh $h "curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/" || true)
-              if [ "$code" = "404" ]; then ok=yes; break; fi
+              code=$(ssh $h "curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/actuator/health" || true)
+              if [ "$code" = "200" ]; then ok=yes; break; fi
               sleep 5
             done
             if [ "$ok" != "yes" ]; then echo "$h did not start"; exit 1; fi
