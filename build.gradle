@@ -59,6 +59,9 @@ dependencies {
 	// 지금 당장 필수는 아니지만, 배포 환경 확장 대비로 같이 추가
 	implementation 'software.amazon.awssdk:sts'
 
+	///actuator/health, which answers 200 {"status":"UP"}; checks the DB and Redis connections automatically
+	//if MySQL or Redis is unreachable, it answers 503 {"status":"DOWN"}
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 }
 
 tasks.named('test') {
